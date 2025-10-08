@@ -473,6 +473,74 @@ namespace MMORPG.Database
         
         #endregion
         
+        #region Guild Data Management
+        
+        public void SaveAllGuilds(Guilds.GuildDatabase guildDatabase)
+        {
+            try
+            {
+                string guildPath = Path.Combine(fullDatabasePath, "Guilds");
+                if (!Directory.Exists(guildPath))
+                {
+                    Directory.CreateDirectory(guildPath);
+                }
+                
+                string guildFilePath = Path.Combine(guildPath, "all_guilds.json");
+                string guildJson = JsonUtility.ToJson(guildDatabase, true);
+                File.WriteAllText(guildFilePath, guildJson);
+                
+                Debug.Log($"Saved {guildDatabase.allGuilds?.Count ?? 0} guilds to database");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to save guild data: {e.Message}");
+            }
+        }
+        
+        public Guilds.GuildDatabase LoadAllGuilds()
+        {
+            try
+            {
+                string guildPath = Path.Combine(fullDatabasePath, "Guilds");
+                string guildFilePath = Path.Combine(guildPath, "all_guilds.json");
+                
+                if (File.Exists(guildFilePath))
+                {
+                    string guildJson = File.ReadAllText(guildFilePath);
+                    Guilds.GuildDatabase guildDatabase = JsonUtility.FromJson<Guilds.GuildDatabase>(guildJson);
+                    
+                    Debug.Log($"Loaded {guildDatabase.allGuilds?.Count ?? 0} guilds from database");
+                    return guildDatabase;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to load guild data: {e.Message}");
+            }
+            
+            return new Guilds.GuildDatabase { allGuilds = new List<Guilds.Guild>() };
+        }
+        
+        public void DeleteGuild(int guildId)
+        {
+            try
+            {
+                var guildDatabase = LoadAllGuilds();
+                if (guildDatabase?.allGuilds != null)
+                {
+                    guildDatabase.allGuilds.RemoveAll(g => g.guildId == guildId);
+                    SaveAllGuilds(guildDatabase);
+                    Debug.Log($"Deleted guild with ID: {guildId}");
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to delete guild {guildId}: {e.Message}");
+            }
+        }
+        
+        #endregion
+        
         #region Cleanup
         
         public void DeletePlayerData(int playerId)
