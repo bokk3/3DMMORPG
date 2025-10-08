@@ -541,6 +541,75 @@ namespace MMORPG.Database
         
         #endregion
         
+        #region PvP Data Management
+        
+        public void SavePvPData(PvP.PvPDatabase pvpDatabase)
+        {
+            try
+            {
+                string pvpPath = Path.Combine(fullDatabasePath, "PvP");
+                if (!Directory.Exists(pvpPath))
+                {
+                    Directory.CreateDirectory(pvpPath);
+                }
+                
+                string pvpFilePath = Path.Combine(pvpPath, "pvp_data.json");
+                string pvpJson = JsonUtility.ToJson(pvpDatabase, true);
+                File.WriteAllText(pvpFilePath, pvpJson);
+                
+                Debug.Log($"Saved PvP data for {pvpDatabase.allPvPPlayers?.Count ?? 0} players");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to save PvP data: {e.Message}");
+            }
+        }
+        
+        public PvP.PvPDatabase LoadPvPData()
+        {
+            try
+            {
+                string pvpPath = Path.Combine(fullDatabasePath, "PvP");
+                string pvpFilePath = Path.Combine(pvpPath, "pvp_data.json");
+                
+                if (File.Exists(pvpFilePath))
+                {
+                    string pvpJson = File.ReadAllText(pvpFilePath);
+                    PvP.PvPDatabase pvpDatabase = JsonUtility.FromJson<PvP.PvPDatabase>(pvpJson);
+                    
+                    Debug.Log($"Loaded PvP data for {pvpDatabase.allPvPPlayers?.Count ?? 0} players");
+                    return pvpDatabase;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to load PvP data: {e.Message}");
+            }
+            
+            return new PvP.PvPDatabase { allPvPPlayers = new Dictionary<int, PvP.PvPPlayer>() };
+        }
+        
+        public void ClearPvPData()
+        {
+            try
+            {
+                string pvpPath = Path.Combine(fullDatabasePath, "PvP");
+                string pvpFilePath = Path.Combine(pvpPath, "pvp_data.json");
+                
+                if (File.Exists(pvpFilePath))
+                {
+                    File.Delete(pvpFilePath);
+                    Debug.Log("Cleared PvP data");
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to clear PvP data: {e.Message}");
+            }
+        }
+        
+        #endregion
+        
         #region Cleanup
         
         public void DeletePlayerData(int playerId)
