@@ -1,6 +1,7 @@
 using UnityEngine;
 using Mirror;
 using MMORPG.Networking;
+using MMORPG.Combat;
 
 namespace MMORPG.Player
 {
@@ -221,49 +222,54 @@ namespace MMORPG.Player
         
         private void HandleCombat()
         {
-            if (attackInput && Time.time - lastAttackTime >= attackCooldown)
+            CombatSystem combatSystem = GetComponent<CombatSystem>();
+            if (combatSystem == null) return;
+            
+            // Basic attack
+            if (attackInput && combatSystem.currentState != CombatState.Dead && combatSystem.currentState != CombatState.Stunned)
             {
-                PerformAttack();
-                lastAttackTime = Time.time;
+                NetworkIdentity target = combatSystem.currentTarget;
+                if (target != null)
+                {
+                    combatSystem.CmdBasicAttack(target);
+                }
+            }
+            
+            // Right click for target selection
+            if (Input.GetMouseButtonDown(1))
+            {
+                SelectTarget();
             }
         }
         
-        private void PerformAttack()
+        private void SelectTarget()
         {
-            if (!isLocalPlayer) return;
-            
-            // Send attack command to server
-            CmdPerformAttack();
-        }
-        
-        [Command]
-        private void CmdPerformAttack()
-        {
-            Debug.Log($"{playerName} performs attack!");
-            
-            // Trigger attack animation on all clients
-            RpcTriggerAttackAnimation();
-            
-            // Detect enemies in range (server authoritative)
-            Collider[] hitColliders = Physics.OverlapSphere(transform.position + transform.forward * attackRange, 1f);
-            foreach (var hitCollider in hitColliders)
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            if (Physics.Raycast(ray, out RaycastHit hit))
             {
-                if (hitCollider.gameObject != gameObject && hitCollider.CompareTag("Player"))
+                NetworkIdentity targetIdentity = hit.collider.GetComponent<NetworkIdentity>();
+                if (targetIdentity != null && targetIdentity != netIdentity)
                 {
-                    // Deal damage to other player
-                    PlayerController otherPlayer = hitCollider.GetComponent<PlayerController>();
-                    if (otherPlayer != null)
+                    CombatSystem combatSystem = GetComponent<CombatSystem>();
+                    if (combatSystem != null)
                     {
-                        otherPlayer.CmdTakeDamage(10); // Base damage
+                        combatSystem.currentTarget = targetIdentity;
                     }
                 }
             }
         }
         
+        // Legacy combat methods - now handled by CombatSystem
+        [Command]
+        private void CmdPerformAttack()
+        {
+            Debug.Log($"{playerName} performs attack!");
+            RpcTriggerAttackAnimation();
+        }
+        
         [ClientRpc]
         private void RpcTriggerAttackAnimation()
         {
-            // Trigger attack animation on all clients
             if (animator != null)
             {
                 animator.SetTrigger("Attack");
@@ -273,24 +279,27 @@ namespace MMORPG.Player
         [Command]
         public void CmdTakeDamage(int damage)
         {
-            // Server processes damage
-            stats.health -= damage;
-            stats.health = Mathf.Max(0, stats.health);
-            
-            Debug.Log($"{playerName} takes {damage} damage. Health: {stats.health}/{stats.maxHealth}");
-            
-            // Update all clients
-            RpcUpdateHealth(stats.health);
-            
-            if (stats.health <= 0)
+            // Redirect to CombatSystem
+            CombatSystem combatSystem = GetComponent<CombatSystem>();
+            if (combatSystem != null)
             {
-                CmdDie();
+                DamageInfo damageInfo = new DamageInfo
+                {
+                    damage = damage,
+                    damageType = DamageType.Physical,
+                    attacker = null,
+                    target = netIdentity,
+                    hitPosition = transform.position,
+                    abilityName = "Legacy Damage"
+                };
+                combatSystem.TakeDamage(damageInfo);
             }
         }
         
         [ClientRpc]
         private void RpcUpdateHealth(int newHealth)
         {
+            // Update legacy stats for compatibility
             stats.health = newHealth;
         }
         
@@ -500,6 +509,78 @@ namespace MMORPG.Player
         public float GetExperiencePercentage()
         {
             return (float)stats.experience / stats.experienceToNextLevel;
+        }
+        
+        public Vector3 GetRespawnPoint()
+        {
+            // Find spawn points in the scene
+            GameObject[] spawnPoints = GameObject.FindGameObjectsWithTag("SpawnPoint");
+            
+            if (spawnPoints.Length > 0)
+            {
+                // Return random spawn point
+                int randomIndex = Random.Range(0, spawnPoints.Length);
+                return spawnPoints[randomIndex].transform.position;
+            }
+            
+            // Default spawn point if no spawn points found
+            return new Vector3(0, 1, 0);
+        }
+        
+        // Initialize combat stats based on character class
+        public void InitializeCombatStats()
+        {
+            CombatSystem combatSystem = GetComponent<CombatSystem>();
+            if (combatSystem == null) return;
+            
+            // Set stats based on character class
+            switch (characterData.characterClass.ToLower())
+            {
+                case "warrior":
+                    combatSystem.stats.maxHealth = 150;
+                    combatSystem.stats.maxMana = 40;
+                    combatSystem.stats.attackPower = 15;
+                    combatSystem.stats.magicPower = 5;
+                    combatSystem.stats.defense = 10;
+                    combatSystem.stats.magicResistance = 3;
+                    combatSystem.stats.blockChance = 0.15f;
+                    break;
+                case "mage":
+                    combatSystem.stats.maxHealth = 80;
+                    combatSystem.stats.maxMana = 120;
+                    combatSystem.stats.attackPower = 6;
+                    combatSystem.stats.magicPower = 20;
+                    combatSystem.stats.defense = 3;
+                    combatSystem.stats.magicResistance = 12;
+                    combatSystem.stats.criticalChance = 0.08f;
+                    break;
+                case "archer":
+                    combatSystem.stats.maxHealth = 110;
+                    combatSystem.stats.maxMana = 60;
+                    combatSystem.stats.attackPower = 12;
+                    combatSystem.stats.magicPower = 8;
+                    combatSystem.stats.defense = 6;
+                    combatSystem.stats.magicResistance = 6;
+                    combatSystem.stats.criticalChance = 0.12f;
+                    combatSystem.stats.dodgeChance = 0.08f;
+                    combatSystem.attackRange = 8f;
+                    break;
+                case "rogue":
+                    combatSystem.stats.maxHealth = 95;
+                    combatSystem.stats.maxMana = 70;
+                    combatSystem.stats.attackPower = 14;
+                    combatSystem.stats.magicPower = 7;
+                    combatSystem.stats.defense = 5;
+                    combatSystem.stats.magicResistance = 5;
+                    combatSystem.stats.criticalChance = 0.15f;
+                    combatSystem.stats.dodgeChance = 0.12f;
+                    combatSystem.stats.attackSpeed = 1.2f;
+                    break;
+            }
+            
+            // Set current health and mana to max
+            combatSystem.stats.currentHealth = combatSystem.stats.maxHealth;
+            combatSystem.stats.currentMana = combatSystem.stats.maxMana;
         }
     }
 }

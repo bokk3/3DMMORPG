@@ -335,6 +335,144 @@ namespace MMORPG.Database
         
         #endregion
         
+        #region Quest Data Management
+        
+        public void SavePlayerQuests(Quests.PlayerQuestData questData)
+        {
+            try
+            {
+                string questsPath = Path.Combine(fullDatabasePath, "Quests");
+                if (!Directory.Exists(questsPath))
+                {
+                    Directory.CreateDirectory(questsPath);
+                }
+                
+                string questFilePath = Path.Combine(questsPath, $"{questData.playerName}_quests.json");
+                string questJson = JsonUtility.ToJson(questData, true);
+                File.WriteAllText(questFilePath, questJson);
+                
+                Debug.Log($"Saved quest data for player: {questData.playerName}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to save quest data for {questData.playerName}: {e.Message}");
+            }
+        }
+        
+        public Quests.PlayerQuestData LoadPlayerQuests(string playerName)
+        {
+            try
+            {
+                string questsPath = Path.Combine(fullDatabasePath, "Quests");
+                string questFilePath = Path.Combine(questsPath, $"{playerName}_quests.json");
+                
+                if (File.Exists(questFilePath))
+                {
+                    string questJson = File.ReadAllText(questFilePath);
+                    Quests.PlayerQuestData questData = JsonUtility.FromJson<Quests.PlayerQuestData>(questJson);
+                    
+                    Debug.Log($"Loaded quest data for player: {playerName} - Active: {questData.activeQuests?.Count ?? 0}, Completed: {questData.completedQuests?.Count ?? 0}");
+                    return questData;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to load quest data for {playerName}: {e.Message}");
+            }
+            
+            return null;
+        }
+        
+        public void DeletePlayerQuests(string playerName)
+        {
+            try
+            {
+                string questsPath = Path.Combine(fullDatabasePath, "Quests");
+                string questFilePath = Path.Combine(questsPath, $"{playerName}_quests.json");
+                
+                if (File.Exists(questFilePath))
+                {
+                    File.Delete(questFilePath);
+                    Debug.Log($"Deleted quest data for player: {playerName}");
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to delete quest data for {playerName}: {e.Message}");
+            }
+        }
+        
+        #endregion
+        
+        #region Exploration Data Management
+        
+        public void SavePlayerExploration(World.PlayerExplorationData explorationData)
+        {
+            try
+            {
+                string explorationPath = Path.Combine(fullDatabasePath, "Exploration");
+                if (!Directory.Exists(explorationPath))
+                {
+                    Directory.CreateDirectory(explorationPath);
+                }
+                
+                string explorationFilePath = Path.Combine(explorationPath, $"{explorationData.playerName}_exploration.json");
+                string explorationJson = JsonUtility.ToJson(explorationData, true);
+                File.WriteAllText(explorationFilePath, explorationJson);
+                
+                Debug.Log($"Saved exploration data for player: {explorationData.playerName}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to save exploration data for {explorationData.playerName}: {e.Message}");
+            }
+        }
+        
+        public World.PlayerExplorationData LoadPlayerExploration(string playerName)
+        {
+            try
+            {
+                string explorationPath = Path.Combine(fullDatabasePath, "Exploration");
+                string explorationFilePath = Path.Combine(explorationPath, $"{playerName}_exploration.json");
+                
+                if (File.Exists(explorationFilePath))
+                {
+                    string explorationJson = File.ReadAllText(explorationFilePath);
+                    World.PlayerExplorationData explorationData = JsonUtility.FromJson<World.PlayerExplorationData>(explorationJson);
+                    
+                    Debug.Log($"Loaded exploration data for player: {playerName}");
+                    return explorationData;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to load exploration data for {playerName}: {e.Message}");
+            }
+            
+            return null;
+        }
+        
+        public void DeletePlayerExploration(string playerName)
+        {
+            try
+            {
+                string explorationPath = Path.Combine(fullDatabasePath, "Exploration");
+                string explorationFilePath = Path.Combine(explorationPath, $"{playerName}_exploration.json");
+                
+                if (File.Exists(explorationFilePath))
+                {
+                    File.Delete(explorationFilePath);
+                    Debug.Log($"Deleted exploration data for player: {playerName}");
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to delete exploration data for {playerName}: {e.Message}");
+            }
+        }
+        
+        #endregion
+        
         #region Cleanup
         
         public void DeletePlayerData(int playerId)

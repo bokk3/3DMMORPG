@@ -211,6 +211,9 @@ namespace MMORPG.Networking
                         SetInitialClassStats(playerController, characterClass);
                     }
                 }
+                
+                // Initialize combat system
+                InitializeCombatSystem(player, characterClass, characterLevel);
             }
             
             // Add player to tracking
@@ -362,6 +365,26 @@ namespace MMORPG.Networking
                     playerController.ProcessNetworkAction(packet.data);
                 }
             }
+        }
+        
+        
+        private void InitializeCombatSystem(GameObject player, string characterClass, int characterLevel)
+        {
+            // Add CombatSystem component if it doesn't exist
+            Combat.CombatSystem combatSystem = player.GetComponent<Combat.CombatSystem>();
+            if (combatSystem == null)
+            {
+                combatSystem = player.AddComponent<Combat.CombatSystem>();
+            }
+            
+            // Initialize PlayerController combat stats
+            var playerController = player.GetComponent<Player.PlayerController>();
+            if (playerController != null)
+            {
+                playerController.InitializeCombatStats();
+            }
+            
+            Debug.Log($"Combat system initialized for {characterClass} level {characterLevel}");
         }
         
         #endregion
