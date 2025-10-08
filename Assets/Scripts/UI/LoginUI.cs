@@ -497,21 +497,31 @@ namespace MMORPG.UI
         {
             Debug.Log($"Launching game with character: {character.characterName}");
             
-            // Hide all UI
+            // Store selected character data for the networking system
+            PlayerPrefs.SetString("SelectedCharacterName", character.characterName);
+            PlayerPrefs.SetString("SelectedCharacterClass", character.characterClass);
+            PlayerPrefs.SetInt("SelectedCharacterLevel", character.characterLevel);
+            
+            // Hide login UI
             HideAllPanels();
             
-            // Connect to game server
+            // Connect to game server or start host
             if (Networking.MMORPGNetworkManager.Instance != null)
             {
-                // Store selected character data for the networking system
-                PlayerPrefs.SetString("SelectedCharacterName", character.characterName);
-                PlayerPrefs.SetString("SelectedCharacterClass", character.characterClass);
-                PlayerPrefs.SetInt("SelectedCharacterLevel", character.characterLevel);
+                var networkManager = Networking.MMORPGNetworkManager.Instance;
+                
+                // For development, auto-start as host
+                // In production, you'd show server selection UI
+                if (!networkManager.IsConnected())
+                {
+                    networkManager.StartHost(); // Start as host for single-player/local testing
+                    Debug.Log($"Started game as host with character: {character.characterName}");
+                }
                 
                 // Show the main game UI
                 if (UIManager.Instance != null)
                 {
-                    UIManager.Instance.ShowConnectionPanel();
+                    UIManager.Instance.ShowHUD();
                 }
             }
         }

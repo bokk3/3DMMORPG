@@ -177,6 +177,11 @@ namespace MMORPG.Networking
         
         public override void OnServerAddPlayer(NetworkConnectionToClient conn)
         {
+            // Check if player has selected character data
+            string characterName = PlayerPrefs.GetString("SelectedCharacterName", $"Player_{conn.connectionId}");
+            string characterClass = PlayerPrefs.GetString("SelectedCharacterClass", "Warrior");
+            int characterLevel = PlayerPrefs.GetInt("SelectedCharacterLevel", 1);
+            
             // Get spawn position
             Transform spawnPoint = GetSpawnPoint();
             Vector3 spawnPosition = spawnPoint != null ? spawnPoint.position : Vector3.zero;
@@ -185,12 +190,27 @@ namespace MMORPG.Networking
             // Instantiate player
             GameObject player = Instantiate(playerPrefab, spawnPosition, spawnRotation);
             
-            // Configure player
+            // Configure player with character data
             var playerController = player.GetComponent<Player.PlayerController>();
             if (playerController != null)
             {
                 playerController.playerId = (int)conn.connectionId;
-                playerController.playerName = $"Player_{conn.connectionId}";
+                playerController.playerName = characterName;
+                
+                // Load character stats from database if available
+                if (Database.DatabaseManager.Instance != null)
+                {
+                    var playerData = Database.DatabaseManager.Instance.LoadPlayerData(characterName);
+                    if (playerData != null)
+                    {
+                        Database.DatabaseManager.Instance.ApplyPlayerData(playerController, playerData);
+                    }
+                    else
+                    {
+                        // Set initial stats based on character class
+                        SetInitialClassStats(playerController, characterClass);
+                    }
+                }
             }
             
             // Add player to tracking
@@ -199,7 +219,50 @@ namespace MMORPG.Networking
             // Spawn player on network
             NetworkServer.AddPlayerForConnection(conn, player);
             
-            Debug.Log($"Player {conn.connectionId} spawned in world");
+            Debug.Log($"Character {characterName} (Class: {characterClass}) spawned for connection {conn.connectionId}");
+        }
+        
+        private void SetInitialClassStats(Player.PlayerController player, string characterClass)
+        {
+            // Set stats based on character class
+            switch (characterClass.ToLower())
+            {
+                case "warrior":
+                    player.stats.strength = 15;
+                    player.stats.intelligence = 8;
+                    player.stats.agility = 10;
+                    player.stats.vitality = 17;
+                    player.stats.maxHealth = 120;
+                    player.stats.health = 120;
+                    break;
+                case "mage":
+                    player.stats.strength = 7;
+                    player.stats.intelligence = 17;
+                    player.stats.agility = 9;
+                    player.stats.vitality = 12;
+                    player.stats.maxMana = 80;
+                    player.stats.mana = 80;
+                    break;
+                case "archer":
+                    player.stats.strength = 11;
+                    player.stats.intelligence = 10;
+                    player.stats.agility = 16;
+                    player.stats.vitality = 13;
+                    player.stats.maxHealth = 110;
+                    player.stats.health = 110;
+                    break;
+                case "rogue":
+                    player.stats.strength = 12;
+                    player.stats.intelligence = 11;
+                    player.stats.agility = 15;
+                    player.stats.vitality = 12;
+                    player.stats.maxHealth = 105;
+                    player.stats.health = 105;
+                    break;
+                default:
+                    // Default balanced stats
+                    break;
+            }
         }
         
         private Transform GetSpawnPoint()
